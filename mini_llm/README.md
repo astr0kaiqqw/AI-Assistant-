@@ -25,10 +25,10 @@ Input windows and their one-character-shifted targets stay within their split.
 
 ## Train
 
-Start the full baseline manually on Apple MPS.
+Reproduce the Stage A.3 baseline on Apple MPS.
 
 ```sh
-python -m mini_llm.train --device mps --context 256 --layers 6 --heads 5 --width 320 --batch-size 8 --steps 3000 --warmup 100 --eval-every 500 --eval-batches 16 --seed 1337
+python -m mini_llm.train --device mps --context 256 --layers 6 --heads 5 --width 320 --batch-size 8 --steps 3000 --warmup 100 --eval-every 500 --eval-batches 16 --seed 1337 --memory-interval-ms 20
 ```
 
 For a quick smoke run, use:
@@ -61,6 +61,77 @@ clipping, and the optimizer update. Evaluation, CSV writing, and checkpoint
 saving happen outside that interval. MPS synchronizes around each measured
 step. Seeds control initialization, sampling, and dropout where supported.
 Exact numbers may differ across devices and PyTorch versions.
+
+## Stage A.3 full training baseline
+
+The run `20261202T124338Z-stage-a3-mps` finished on December 2, 2026,
+using source commit `0477f9e99765408819aa95d44ea819864294b517`. It
+started from random initialization and completed all 3,000 optimizer
+updates in one session on an Apple M4 with 16 GiB unified memory,
+macOS 27.2.1 (arm64), and PyTorch 2.15.0.
+
+The reproduction command in [Train](#train) uses the pinned Tiny Shakespeare
+corpus and the 65-character tokenizer, with 1,003,854 training characters and
+111,540 validation characters. The dataset SHA-256 was
+`86c4e6aa9db7c042ec79f339dcb96d42b0075e16b8fc2e86bf0ca57e2dc565ed`.
+The float32 model has 7,501,120 parameters, 6 blocks, width 320, 5 heads,
+context 256, and dropout 0.1. Training used batch size 8, seed 1337,
+one CPU thread, AdamW with weight decay 0.1, and gradient clipping at 1.0.
+The schedule uses 100 warmup steps and cosine decay from `3e-4` to `3e-5`.
+Validation and checkpoint saving occur every 500 steps, with 16 fixed
+sampled validation batches per evaluation. Memory sampling uses a nominal
+interval of 20 ms.
+
+| Step | Sampled validation loss (nats/token) |
+| ---: | ---: |
+| 500 | 2.403771 |
+| 1000 | 2.094377 |
+| 1500 | 1.905753 |
+| 2000 | 1.819298 |
+| 2500 | 1.765004 |
+| 3000 | **1.732747** |
+
+Training loss was **4.227722** on step 1 and **1.710800** on step 3,000.
+The final sampled validation loss was also the best observed. These
+validation measurements use fixed sampled batches. Full-split scoring of
+this checkpoint belongs to Stage A.4.
+
+| Metric | Measured value |
+| --- | ---: |
+| End-to-end training process wall time | 278.47 s |
+| Sum of timed optimizer steps | 273.32 s |
+| Mean / median step duration | 91.11 / 91.14 ms |
+| Training target tokens, including repeated positions | 6,144,000 |
+| Throughput across timed steps | 22,479 tokens/s |
+| Native process lifetime peak RSS | 524.67 MiB |
+| Sampled peak RSS | 524.67 MiB |
+| Sampled peak live MPS tensor allocation | 510.17 MiB |
+| Sampled peak MPS driver allocation | 1,132.41 MiB |
+| Memory samples | 11,426 |
+
+Wall time includes process startup, validation, checkpoint I/O and report
+writing. Step throughput uses all 3,000 logged step durations and excludes
+validation and checkpoint I/O. Memory counters overlap on Apple unified
+memory. Sampled maxima can miss peaks between observations.
+
+The final `checkpoint.pt` is 90,114,969 bytes (85.94 MiB), SHA-256
+`d82df138eb5fbb0e5a82ad61a2392a628b4d3c9b3dc668c4c3ac0895f265eb02`.
+It loaded on MPS with finite weights, global step 3,000, AdamW step counters
+at 3,000, matching model and scheduler metadata, and saved RNG states.
+There were no interruptions or resume events. The CSV contains all 3,000
+steps, finite losses, and all six validation measurements.
+
+The three generation prompts were `First Citizen:`, `ROMEO:`, and
+`To be, or not to be`. Each produced 64 characters on MPS with temperature
+0.8, top-k 20 and seed 1337 reset per prompt. The samples contain
+Shakespeare-like speaker labels alongside malformed phrases. This check
+verified generation from the trained checkpoint.
+
+The local run directory under `mini_llm/runs/` holds the checkpoint, logs,
+`baseline_summary.json`, `generation_samples.json`, raw memory samples, and
+five plots covering training loss, sampled validation loss, learning rate,
+step duration, and memory over time. The Mini LLM (18 tests) and backend
+(6 tests) suites passed before and after training.
 
 ## Resume training
 
@@ -294,7 +365,7 @@ loading, after loading, after warmup and after each timed trial. The
 comparison shows median post-trial snapshots. CPU reports omit MPS
 measurements and the comparison leaves unavailable values blank.
 
-### Measured Stage A reference
+### Measured Stage A smoke reference
 
 The MPS-trained checkpoint was saved after five smoke-training steps.
 The model has 7,501,120 trainable parameters, six pre-normalized decoder
@@ -328,9 +399,9 @@ from filesystem caching.
 
 All six Stage A tests passed, including CPU and MPS smoke evaluation.
 A repeated CPU evaluation reproduced the quality metrics and sample JSON
-exactly. Checkpoint hashes remained unchanged. Both available checkpoints
-were trained for five smoke steps. These results establish a pipeline and
-inference performance reference. The full-training quality baseline is pending.
+exactly. Checkpoint hashes remained unchanged. Both checkpoints in this smoke experiment
+were trained for five steps. These results establish a pipeline and
+inference performance reference.
 
 ### Before Stage B
 
@@ -391,11 +462,11 @@ through the model before clipping gradients and applying the AdamW update.
 
 ## Limitations and next steps
 
-Only smoke training is complete. The samples demonstrate checkpoint
-inference. Text quality and conversational capability have yet to be
-established, and the model is unsuitable for production chat.
+Stage A.3 completed the character-level training baseline. Generation samples
+verify checkpoint inference. Text quality and conversational capability
+remain unestablished, and the model is unsuitable for production chat.
 
-1. Run full baseline pretraining and analyze validation loss over time.
+1. Evaluate the final baseline checkpoint on the full validation split.
 2. Implement a linear-attention variant and compare it with standard causal
    attention under matched training and measurement conditions.
 3. Evaluate supervised fine-tuning (SFT) and possible model routing and
