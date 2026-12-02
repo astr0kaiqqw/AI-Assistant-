@@ -1,5 +1,6 @@
 import argparse
 import math
+import pickle
 from pathlib import Path
 
 import torch
@@ -9,10 +10,22 @@ from mini_llm.model import GPT, ModelConfig
 from mini_llm.runtime import select_device, synchronize
 
 
-def load_checkpoint(path, device):
-    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
-    if checkpoint.get("format_version") != 1 or checkpoint.get("attention") != "causal_sdpa":
+def read_checkpoint(path):
+    try:
+        checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+    except (EOFError, pickle.UnpicklingError, RuntimeError) as error:
+        raise ValueError(f"Invalid checkpoint at {path}: {error}") from error
+    if (not isinstance(checkpoint, dict) or checkpoint.get("format_version") != 1
+            or checkpoint.get("attention") != "causal_sdpa"):
         raise ValueError("Unsupported mini_llm checkpoint format or attention backend")
+    if (not {"vocabulary", "model_config", "model_state"} <= checkpoint.keys()
+            or type(checkpoint.get("step")) is not int or checkpoint["step"] < 0):
+        raise ValueError("Invalid checkpoint: missing model fields or invalid step")
+    return checkpoint
+
+
+def load_checkpoint(path, device):
+    checkpoint = read_checkpoint(path)
     tokenizer = CharTokenizer(checkpoint["vocabulary"])
     config = ModelConfig(**checkpoint["model_config"])
     if len(tokenizer.vocabulary) != config.vocab_size:

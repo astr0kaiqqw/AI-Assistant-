@@ -53,14 +53,73 @@ Each run gets its own ignored directory under `mini_llm/runs/`. If you pass
   synchronized training-step time. Validation runs at evaluation steps and at
   the end. Each evaluation uses the same seeded validation-window sample.
 - `checkpoint.pt` with model and optimizer state, vocabulary, architecture,
-  and step number. The checkpoint is updated at evaluation steps. The
-  generation CLI loads it for inference. Training resume is a future feature.
+  and global step. The checkpoint is atomically replaced at evaluation steps.
+  New checkpoints also include the state required to resume training.
 
 Step timing includes sampling, transfer, forward and backward passes,
 clipping, and the optimizer update. Evaluation, CSV writing, and checkpoint
 saving happen outside that interval. MPS synchronizes around each measured
 step. Seeds control initialization, sampling, and dropout where supported.
 Exact numbers may differ across devices and PyTorch versions.
+
+## Resume training
+
+Resume an interrupted run from the latest published checkpoint in its run
+directory. Keep `checkpoint.pt`, `config.json`, `tokenizer.json`, and
+`metrics.csv` together.
+
+```sh
+python -m mini_llm.train --resume mini_llm/runs/RUN_ID/checkpoint.pt
+```
+
+The CLI restores settings from the checkpoint. `--steps` is the original
+final target, including steps already completed. For example, a run started
+with `--steps 3000` and checkpointed at step 500 resumes at step 501 and ends
+at step 3000. An explicit matching `--steps 3000` is accepted. Changing the
+target, warmup, or other training options would change the experiment and is
+rejected. If the dataset cache moved, pass `--data /path/to/tinyshakespeare.txt`.
+The corpus must still match the pinned SHA-256 and saved dataset identity.
+
+The checkpoint stores model config and weights, ordered character vocabulary,
+AdamW state, global step, training settings, dataset identity, scheduler
+version, PyTorch CPU RNG state, training sampler RNG state, and the Apple MPS
+RNG state for MPS runs. The training code uses PyTorch RNGs. Validation
+recreates its own fixed-seed sampler each time. The optimizer restores its
+moment tensors on the parameter device. The scheduler calculates the next
+rate from the restored global step and original schedule.
+
+Training validates the CSV through the saved step before appending. A suffix
+after that step, including a partially written row, is discarded and replayed.
+Missing or inconsistent rows at or before the saved step stop the run with an
+error. The run directory is locked while training on macOS or Linux. Each
+subsequent checkpoint records the source step and timestamp of the resume.
+A checkpoint already at the target step exits without another update.
+
+Legacy checkpoints remain usable for generation and evaluation. The training
+CLI rejects them when the full resume state is absent. Resume requires the same
+resolved device, PyTorch version, and platform recorded at the start of the run.
+Use the same hardware and environment for reproducibility. CPU bitwise parity
+was verified for the short deterministic experiment below. Apple MPS resume
+was smoke-tested for successful continuation and RNG restoration. Bitwise
+parity on MPS is unverified.
+
+### Stage A.1 test results
+
+- The CPU test interrupted a six-step run immediately after publishing the
+  step-two checkpoint and then resumed at step three. The uninterrupted and
+  resumed runs matched exactly at step six for weights, AdamW state, CPU
+  and sampler RNG states, train and validation losses, and learning rates.
+  The ending rate was `3e-5`. The CSV retained the saved prefix and contained
+  exactly steps 1 through 6.
+- The Apple MPS test resumed from step two, restored the saved MPS RNG state,
+  and finished step six with finite weights and a complete metrics history.
+- All 13 Mini LLM tests and all 6 backend tests passed on the Apple Silicon
+  test machine. These checks used temporary run directories.
+
+```sh
+python -m unittest -v mini_llm.test_evaluation mini_llm.test_resume
+python -m unittest discover -s tests -v
+```
 
 ## Generate
 
