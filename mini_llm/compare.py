@@ -22,6 +22,12 @@ PLOTS = {
         "tokens_per_second": "Generated tokens/s",
         "characters_per_second": "Generated characters/s",
     },
+    "peak_memory": {
+        "sampled_peak_rss_mib": "Sampled peak process RSS (MiB)",
+        "sampled_peak_mps_mib": "Sampled peak live MPS tensors (MiB)",
+        "sampled_peak_mps_driver_mib": "Sampled peak MPS driver allocation (MiB)",
+        "lifetime_peak_rss_mib": "Native process lifetime peak RSS (MiB)",
+    },
     "memory": {
         "process_rss_mib": "Process RSS (MiB)",
         "mps_allocated_mib": "Live MPS tensors (MiB)",
@@ -34,7 +40,7 @@ def mib(value):
     return None if value is None else value / (1024 ** 2)
 
 
-def comparison_rows(paths):
+def comparison_rows(paths, memory_profiles=None):
     rows = []
     tokenizer_ids = set()
     scoring_protocols = set()
@@ -64,6 +70,11 @@ def comparison_rows(paths):
                 "repetitions_per_prompt",
             )))
         medians = benchmark.get("medians") or {}
+        profile = benchmark.get("memory_profile") or {}
+        peaks = profile.get("sampled_peak_bytes") or {}
+        lifetime = profile.get("native_process_lifetime_peak_rss_bytes") or {}
+        if profile and memory_profiles is not None:
+            memory_profiles.append((index, profile))
         row = {
             "experiment": f"{index}. {path.resolve().parent.name}",
             "report": str(path.resolve()),
@@ -87,6 +98,12 @@ def comparison_rows(paths):
         row["process_rss_mib"] = mib(medians.get("process_rss_bytes"))
         row["mps_allocated_mib"] = mib(medians.get("mps_allocated_bytes"))
         row["checkpoint_size_mib"] = mib(benchmark.get("checkpoint_size_bytes", checkpoint.get("size_bytes")))
+        row["memory_interval_ms"] = profile.get("interval_ms")
+        row["memory_sample_count"] = profile.get("sample_count")
+        row["sampled_peak_rss_mib"] = mib(peaks.get("process_rss_bytes"))
+        row["sampled_peak_mps_mib"] = mib(peaks.get("mps_allocated_bytes"))
+        row["sampled_peak_mps_driver_mib"] = mib(peaks.get("mps_driver_allocated_bytes"))
+        row["lifetime_peak_rss_mib"] = mib(lifetime.get("at_end"))
         rows.append(row)
 
     if len(tokenizer_ids) > 1 or any(not identifier[2] for identifier in tokenizer_ids):
@@ -127,8 +144,35 @@ def plot_reports(rows, directory):
         plt.close(figure)
 
 
+def plot_memory_timeline(profiles, directory):
+    from matplotlib import pyplot as plt
+
+    for index, profile in profiles:
+        figure, axis = plt.subplots(figsize=(8, 4))
+        samples = profile["samples"]
+        for key, label in (
+            ("process_rss_bytes", "Process RSS"),
+            ("mps_allocated_bytes", "Live MPS tensors"),
+            ("mps_driver_allocated_bytes", "MPS driver allocation"),
+        ):
+            if any(sample.get(key) is not None for sample in samples):
+                axis.plot([sample["seconds"] for sample in samples],
+                          [mib(sample.get(key)) for sample in samples], label=label)
+        for i, sample in enumerate(samples):
+            if i == 0 or sample["phase"] != samples[i - 1]["phase"]:
+                axis.axvline(sample["seconds"], color="gray", alpha=0.3)
+        axis.set_xlabel("Seconds since profiling started")
+        axis.set_ylabel("MiB")
+        axis.set_title(f"Experiment {index} · {profile['device']} memory timeline")
+        axis.legend()
+        figure.tight_layout()
+        figure.savefig(directory / f"memory_timeline_{index}.png", dpi=140)
+        plt.close(figure)
+
+
 def compare(paths, output_root):
-    rows = comparison_rows(paths)
+    profiles = []
+    rows = comparison_rows(paths, profiles)
     directory = new_result_dir(output_root, "comparison")
     with (directory / "comparison.csv").open("x", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=rows[0].keys())
@@ -137,6 +181,8 @@ def compare(paths, output_root):
     plots = directory / "plots"
     plots.mkdir()
     plot_reports(rows, plots)
+    if profiles:
+        plot_memory_timeline(profiles, plots)
     return directory
 
 

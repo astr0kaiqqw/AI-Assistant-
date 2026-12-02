@@ -73,6 +73,15 @@ class ArtifactTests(unittest.TestCase):
                 "checkpoint_sha256": "character",
                 "medians": {"tokens_per_second": 10.0, "process_rss_bytes": 1024 ** 2},
             })
+            write_json(paths[1].with_name("benchmark.json"), {
+                "checkpoint_sha256": "bpe",
+                "memory_profile": {
+                    "device": "mps", "interval_ms": 20, "sample_count": 1,
+                    "sampled_peak_bytes": {"process_rss_bytes": 2 * 1024 ** 2},
+                    "native_process_lifetime_peak_rss_bytes": {"at_end": 3 * 1024 ** 2},
+                    "samples": [{"seconds": 0, "phase": "model_load", "process_rss_bytes": 2 * 1024 ** 2}],
+                },
+            })
             with self.assertWarnsRegex(UserWarning, "Perplexity and tokens/s"):
                 directory = compare(paths, root)
             with (directory / "comparison.csv").open(newline="", encoding="utf-8") as file:
@@ -80,7 +89,11 @@ class ArtifactTests(unittest.TestCase):
             self.assertEqual(rows[0]["tokens_per_second"], "10.0")
             self.assertEqual(rows[0]["process_rss_mib"], "1.0")
             self.assertEqual(rows[1]["tokens_per_second"], "")
-            for kind in ("quality", "speed", "memory"):
+            self.assertEqual(rows[0]["sampled_peak_rss_mib"], "")
+            self.assertEqual(rows[1]["sampled_peak_rss_mib"], "2.0")
+            self.assertEqual(rows[1]["lifetime_peak_rss_mib"], "3.0")
+            self.assertEqual(rows[1]["sampled_peak_mps_mib"], "")
+            for kind in ("quality", "speed", "memory", "peak_memory", "memory_timeline_2"):
                 self.assertGreater((directory / "plots" / f"{kind}.png").stat().st_size, 0)
 
 

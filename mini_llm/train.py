@@ -8,6 +8,7 @@ import platform
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
+from uuid import uuid4
 from statistics import median
 from time import perf_counter
 
@@ -18,6 +19,7 @@ from mini_llm.data import (
     sample_batch,
 )
 from mini_llm.generate import read_checkpoint
+from mini_llm.memory import DEFAULT_INTERVAL_MS, MemoryMonitor, validate_interval
 from mini_llm.model import GPT, ModelConfig
 from mini_llm.runtime import select_device, synchronize
 
@@ -154,6 +156,9 @@ def restore_metrics(path, step, args):
 
 
 def train(args) -> None:
+    interval = getattr(args, "memory_interval_ms", DEFAULT_INTERVAL_MS)
+    validate_interval(interval)
+    monitoring = not getattr(args, "no_memory_monitor", False)
     if not args.resume:
         validate_options(argparse.Namespace(**{**TRAINING_DEFAULTS, **vars(args)}))
     checkpoint_path = args.resume.resolve(strict=True) if args.resume else None
@@ -181,7 +186,25 @@ def train(args) -> None:
         settings["data"] = (settings.get("data") or DEFAULT_DATA).resolve()
         args = argparse.Namespace(**settings)
         validate_options(args)
-        run_training(args, run_dir, checkpoint)
+        device = select_device(args.device)
+        monitor = MemoryMonitor(device, interval) if monitoring else None
+        if monitor is None:
+            run_training(args, run_dir, checkpoint, device, None)
+        else:
+            try:
+                with monitor:
+                    run_training(args, run_dir, checkpoint, device, monitor)
+            finally:
+                if monitor.completed is not None:
+                    directory = run_dir / "memory"
+                    directory.mkdir(exist_ok=True)
+                    path = directory / f"session-{uuid4().hex}.json"
+                    atomic_json(path, {
+                        **monitor.report(),
+                        "resumed_from_step": checkpoint["step"] if checkpoint else None,
+                        "target_step": args.steps,
+                    })
+                    print(f"Memory report: {path}", flush=True)
 
 
 def restore_training_state(model, optimizer, sampler, checkpoint, device, expected_lr):
@@ -213,8 +236,9 @@ def restore_training_state(model, optimizer, sampler, checkpoint, device, expect
         raise ValueError(f"Invalid model, optimizer or RNG state: {error}") from error
 
 
-def run_training(args, run_dir, checkpoint):
-    device = select_device(args.device)
+def run_training(args, run_dir, checkpoint, device, monitor):
+    if monitor:
+        monitor.phase = "data_preprocessing"
     torch.set_num_threads(args.cpu_threads)
     torch.manual_seed(args.seed)
     sampler = torch.Generator().manual_seed(args.seed)
@@ -224,8 +248,12 @@ def run_training(args, run_dir, checkpoint):
     )
     if args.context >= min(len(training), len(validation)):
         raise ValueError("Context must be shorter than both dataset splits")
+    if monitor:
+        monitor.phase = "model_initialization"
     model = GPT(config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.1, foreach=False)
+    if monitor:
+        monitor.sample()
     params = sum(parameter.numel() for parameter in model.parameters())
     metadata = {
         "model": asdict(config),
@@ -266,7 +294,11 @@ def run_training(args, run_dir, checkpoint):
             raise ValueError("Run tokenizer.json does not match the checkpoint")
         if not isinstance(state["events"], list):
             raise ValueError("Invalid checkpoint resume history")
+        if monitor:
+            monitor.phase = "checkpoint_restore"
         restore_training_state(model, optimizer, sampler, checkpoint, device, step_rate(saved_step, args))
+        if monitor:
+            monitor.sample()
         restore_metrics(metrics_path, saved_step, args)
         if saved_step == args.steps:
             print(f"Run already reached target step {saved_step}.", flush=True)
@@ -293,12 +325,25 @@ def run_training(args, run_dir, checkpoint):
             start = perf_counter()
             inputs, targets = sample_batch(training, args.batch_size, args.context, sampler, device)
             optimizer.zero_grad(set_to_none=True)
+            sample_boundary = monitor is not None and step == saved_step + 1
+            if monitor:
+                monitor.phase = "forward"
             logits, loss = model(inputs, targets)
+            if sample_boundary:
+                monitor.sample()
+            if monitor:
+                monitor.phase = "backward"
             loss.backward()
+            if sample_boundary:
+                monitor.sample()
+            if monitor:
+                monitor.phase = "optimizer"
             norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
             optimizer.step()
             synchronize(device)
             elapsed = perf_counter() - start
+            if sample_boundary:
+                monitor.sample()
             times.append(elapsed)
             train_loss = loss.item()
             if step == 1:
@@ -310,16 +355,24 @@ def run_training(args, run_dir, checkpoint):
 
             val = None
             if step % args.eval_every == 0 or step == args.steps:
+                if monitor:
+                    monitor.phase = "validation"
                 val = validation_loss(model, validation, args, device)
+                if monitor:
+                    monitor.sample()
                 print(f"Step {step}: train={train_loss:.4f} val={val:.4f} lr={rate:.3g}", flush=True)
             writer.writerow((step, train_loss, "" if val is None else val, rate, elapsed))
             file.flush()
             if val is not None:
+                if monitor:
+                    monitor.phase = "checkpoint_save"
                 os.fsync(file.fileno())
                 save_checkpoint(
                     run_dir, model, optimizer, tokenizer.vocabulary, step,
                     resume_state=resume_state(metadata, sampler, device, events),
                 )
+                if monitor:
+                    monitor.sample()
 
     typical = median(times[1:] or times)
     tokens_per_second = args.batch_size * args.context / typical
@@ -343,6 +396,8 @@ def validate_options(args):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train or resume a character-level GPT.")
+    parser.add_argument("--memory-interval-ms", type=float, default=DEFAULT_INTERVAL_MS)
+    parser.add_argument("--no-memory-monitor", action="store_true")
     parser.add_argument("--resume", type=Path, help="Resume the original run from its checkpoint.pt")
     parser.add_argument("--data", type=Path, help="Checksum-verified dataset cache")
     parser.add_argument("--run-dir", type=Path, help="Run directory")

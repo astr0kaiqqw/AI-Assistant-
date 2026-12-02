@@ -1,6 +1,7 @@
 import argparse
 import csv
 import io
+import json
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -77,6 +78,12 @@ class ResumeTests(unittest.TestCase):
             for field in ("train_loss", "validation_loss", "learning_rate"):
                 self.assertEqual(row[field], baseline[field])
         self.assertEqual(actual_rows[-1]["learning_rate"], "3e-05")
+        sessions = [json.loads(path.read_text()) for path in (continued / "memory").glob("*.json")]
+        self.assertCountEqual([session["resumed_from_step"] for session in sessions], [None, 2])
+        resumed = next(session for session in sessions if session["resumed_from_step"] == 2)
+        self.assertTrue(resumed["completed"])
+        self.assertTrue({"model_initialization", "forward", "backward", "optimizer", "validation",
+                         "checkpoint_save"} <= {sample["phase"] for sample in resumed["samples"]})
         complete_metrics = metrics.read_bytes()
         complete_checkpoint = checkpoint.read_bytes()
         self.resume(checkpoint)

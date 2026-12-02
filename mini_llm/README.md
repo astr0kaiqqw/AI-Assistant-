@@ -161,6 +161,80 @@ settings, create a new evaluation directory. An existing benchmark is
 preserved. Use `--checkpoint` on the benchmark command if the same checkpoint
 was moved. Its SHA-256 must match the report.
 
+### Memory monitoring
+
+Training and the inference benchmark enable memory monitoring by default.
+Set `--memory-interval-ms` to change the nominal sampling interval (default
+20 ms, minimum 1 ms). Use `--no-memory-monitor` to skip periodic sampling.
+The inference benchmark still records the original point-in-time snapshots
+with sampling disabled.
+
+```sh
+python -m mini_llm.train --device mps --batch-size 4 --steps 5 --warmup 1 \
+  --eval-every 1 --eval-batches 2 --memory-interval-ms 20
+python -m mini_llm.train --resume mini_llm/runs/RUN_ID/checkpoint.pt --memory-interval-ms 50
+python -m mini_llm.benchmark mini_llm/evaluations/EVAL_ID/metrics.json --memory-interval-ms 20
+```
+
+- **Current process RSS** is resident process memory from psutil.
+- **Native process lifetime peak RSS** is the OS high-water mark from
+  `getrusage`, in bytes on macOS and converted from KiB on Linux. Reports
+  show it at the start and end. The end value can include activity before
+  the monitored window.
+- **Live MPS tensor allocation** is PyTorch's current tensor allocation.
+  **MPS driver allocation** is the larger driver-side footprint reported
+  by PyTorch, including allocations such as allocator caches.
+- **Sampled peaks** are maxima across periodic and boundary samples within
+  the session. Scheduling jitter and short-lived spikes limit precision.
+  PyTorch 2.15.0 on the tested Mac exposes current MPS counters and provides
+  no native MPS peak counters. Unavailable measurements are JSON `null`.
+  RSS and the MPS counters overlap on unified memory. Keep them separate.
+
+Training writes one JSON file per invocation in `RUN_ID/memory/`, with
+timestamped bytes, sampling interval, sample count, phases and peak summaries.
+The window covers preprocessing, model initialization and optional state
+restoration, forward/backward, optimizer, validation and checkpoint writes.
+Checkpoint deserialization before resume validation can contribute to
+lifetime RSS before the sampling window. Each resume profile records its
+source step and leaves previous session reports intact. Sampling does not
+change `metrics.csv`, checkpoint schema or saved training options.
+
+Inference first runs the normal timing benchmark. A fresh spawned process
+then repeats model loading, warmup and measured generation with the sampler.
+The sampler does not synchronize MPS. `benchmark.json` preserves the original
+timing fields and adds `memory_profile` with the timeline, peaks and timings
+of the profiled pass for estimating sampling overhead. Comparison converts
+bytes to MiB, leaves unavailable cells blank and plots sampled peaks,
+lifetime RSS and available timelines. Old benchmark files remain supported.
+A shorter interval increases sampling work. Training step times can include
+sampling overhead. Inference profiling also adds a second pass to total
+benchmark wall time.
+
+#### Stage A.2 smoke measurements
+
+Apple M4, PyTorch 2.15.0, 20 ms sampling. Training used the default model
+with five steps, batch size 4 and two validation batches per step. Inference
+used the existing step-five MPS checkpoint on both devices, three prompts,
+64 new tokens per prompt, two warmups and five measured repetitions.
+
+| Session | Samples | Sampled RSS peak (MiB) | Lifetime RSS at end (MiB) | Sampled MPS tensor peak (MiB) | Sampled MPS driver peak (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| CPU training | 88 | 867.67 | 867.67 | — | — |
+| MPS training | 88 | 495.58 | 495.58 | 233.96 | 350.61 |
+| CPU inference profile | 162 | 335.44 | 335.44 | — | — |
+| MPS inference profile | 253 | 475.06 | 475.48 | 29.78 | 42.03 |
+
+| Device | Timing pass with profiling enabled (ms) | Separate profiled pass (ms) | Timing pass with profiling disabled (ms) |
+| --- | ---: | ---: | ---: |
+| CPU | 163.53 | 184.77 | 173.00 |
+| MPS | 142.32 | 143.76 | 142.81 |
+
+Values are median generation times. Relative to the unprofiled pass within
+the same invocation, the profiled pass took about 13% longer on CPU and 1%
+longer on MPS. Separate processes and run-to-run variation also affect these
+differences. All 18 Mini LLM tests and all six backend tests passed, including
+CPU/MPS sampling, exception cleanup, resume and legacy report compatibility.
+
 ### Validation protocol
 
 The evaluator reconstructs the model and ordered character vocabulary
@@ -215,8 +289,7 @@ synchronizes at timing boundaries. The generation path samples on CPU and
 recomputes context on every token.
 
 Process RSS from psutil is resident process memory. MPS allocated memory
-is the amount held by live PyTorch MPS tensors. Neither is a measurement
-of peak memory or total unified memory usage. Snapshots are taken before
+is the amount held by live PyTorch MPS tensors. These snapshots do not measure peak memory or total unified memory usage. Snapshots are taken before
 loading, after loading, after warmup and after each timed trial. The
 comparison shows median post-trial snapshots. CPU reports omit MPS
 measurements and the comparison leaves unavailable values blank.
@@ -249,7 +322,7 @@ measured repetitions per prompt. The three prompts were `First Citizen:`,
 | Checkpoint file | 85.9 MiB | 85.9 MiB |
 
 MPS delivered approximately **1.33×** the CPU throughput on this workload.
-Peak memory was not measured. Process RSS and live MPS allocation
+The reference run predates memory profiling. Process RSS and live MPS allocation
 describe separate quantities. The model-load measurement may benefit
 from filesystem caching.
 
