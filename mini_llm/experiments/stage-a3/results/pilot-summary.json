@@ -1,0 +1,12 @@
+{
+  "mean_step_seconds": 0.1713560108601814,
+  "tokens_per_second": 23903.450946591813,
+  "first_train_loss": 4.194943904876709,
+  "last_train_loss": 2.749046802520752,
+  "sampled_peak_bytes": {
+    "process_rss_bytes": 529580032,
+    "mps_allocated_bytes": 936073728,
+    "mps_driver_allocated_bytes": 1216315392
+  },
+  "validation_loss": 2.6965575963258743
+}

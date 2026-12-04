@@ -1,0 +1,34 @@
+{
+  "updates": 3000,
+  "tokens": 12288000,
+  "update_seconds": 486.7497796009484,
+  "wall_seconds": 507.125,
+  "update_tokens_per_second": 25245.003726707506,
+  "wall_tokens_per_second": 24230.712349026373,
+  "train_loss_first": 4.194943904876709,
+  "train_loss_last": 1.4215574264526367,
+  "train_loss_first_100": 2.943376512527466,
+  "train_loss_last_100": 1.473791664838791,
+  "sampled_validation_first": [
+    100,
+    2.5291204750537872
+  ],
+  "sampled_validation_last": [
+    3000,
+    1.5912559926509857
+  ],
+  "sampled_validation_best": [
+    3000,
+    1.5912559926509857
+  ],
+  "sampled_peak_bytes": {
+    "process_rss_bytes": 533348352,
+    "mps_allocated_bytes": 936075008,
+    "mps_driver_allocated_bytes": 1216331776
+  },
+  "native_peak_rss_bytes": {
+    "at_start": 212500480,
+    "at_end": 533348352
+  },
+  "checkpoint_sha256": "b22bc40039a293ad2fcc70cf84a15c55b51da97277feb9f8eef189ff489687ae"
+}

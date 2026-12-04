@@ -65,6 +65,10 @@ Exact numbers may differ across devices and PyTorch versions.
 
 ## Stage A.3 full training baseline
 
+The later batch-16, seed-42 run has a [technical report](experiments/stage-a3/REPORT.md)
+and [reproduction instructions](experiments/stage-a3/README.md). This section
+records the earlier batch-8 experiment.
+
 The run `20261202T124338Z-stage-a3-mps` finished on December 2, 2026,
 using source commit `0477f9e99765408819aa95d44ea819864294b517`. It
 started from random initialization and completed all 3,000 optimizer

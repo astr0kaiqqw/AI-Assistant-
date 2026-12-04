@@ -1,0 +1,63 @@
+{
+  "device": "mps",
+  "step": 3000,
+  "new_tokens": 128,
+  "top_k": 20,
+  "checkpoint_sha256": "b22bc40039a293ad2fcc70cf84a15c55b51da97277feb9f8eef189ff489687ae",
+  "samples": [
+    {
+      "prompt": "ROMEO:",
+      "temperature": 0.5,
+      "seed": 42,
+      "full_text": "ROMEO:\nThe for the dishorow dead, for the house founds\nThat I would have done the world for the sea,\nAnd the valiant of his love heard",
+      "continuation": "\nThe for the dishorow dead, for the house founds\nThat I would have done the world for the sea,\nAnd the valiant of his love heard",
+      "longest_training_match": "\nThat I would have ",
+      "longest_validation_match": " have done the"
+    },
+    {
+      "prompt": "First Citizen:",
+      "temperature": 0.5,
+      "seed": 1337,
+      "full_text": "First Citizen:\nAnd the news prople to the heaven eyes of the speak.\n\nSecond Murderer:\nThe shall not so not stay the prince: I have shall well.",
+      "continuation": "\nAnd the news prople to the heaven eyes of the speak.\n\nSecond Murderer:\nThe shall not so not stay the prince: I have shall well.",
+      "longest_training_match": ".\n\nSecond Murderer:\nThe ",
+      "longest_validation_match": "he shall not "
+    },
+    {
+      "prompt": "ROMEO:",
+      "temperature": 0.8,
+      "seed": 42,
+      "full_text": "ROMEO:\nHave be you here\nI requeen me? Your good prince of this in here;\nAnd is not to books by my sovereign the hand,\nThat you come th",
+      "continuation": "\nHave be you here\nI requeen me? Your good prince of this in here;\nAnd is not to books by my sovereign the hand,\nThat you come th",
+      "longest_training_match": " my sovereign t",
+      "longest_validation_match": "hat you come "
+    },
+    {
+      "prompt": "First Citizen:",
+      "temperature": 0.8,
+      "seed": 1337,
+      "full_text": "First Citizen:\nAnd Clifford for I would part my lord;\nI'll let the sen powers in the king of fearful\nThe king and heavy same from my soul?\n\nFi",
+      "continuation": "\nAnd Clifford for I would part my lord;\nI'll let the sen powers in the king of fearful\nThe king and heavy same from my soul?\n\nFi",
+      "longest_training_match": "d Clifford for",
+      "longest_validation_match": "\nThe king and "
+    },
+    {
+      "prompt": "ROMEO:",
+      "temperature": 1.0,
+      "seed": 42,
+      "full_text": "ROMEO:\nHave be you her, if you to here be made me your hand?\n\nMONTAGUE:\nWhat fortunes as to would this expose for a father's\nthou dead",
+      "continuation": "\nHave be you her, if you to here be made me your hand?\n\nMONTAGUE:\nWhat fortunes as to would this expose for a father's\nthou dead",
+      "longest_training_match": "\n\nMONTAGUE:\nWhat ",
+      "longest_validation_match": "e me your hand"
+    },
+    {
+      "prompt": "First Citizen:",
+      "temperature": 1.0,
+      "seed": 1337,
+      "full_text": "First Citizen:\nAnd Clifford fiares all your bid dreast.\n\nCLARENCE:\nThe runded warrant coward much with it.\n\nKING HENRY VI:\nNay, false couxanno",
+      "continuation": "\nAnd Clifford fiares all your bid dreast.\n\nCLARENCE:\nThe runded warrant coward much with it.\n\nKING HENRY VI:\nNay, false couxanno",
+      "longest_training_match": ".\n\nKING HENRY VI:\nNay, ",
+      "longest_validation_match": "all your "
+    }
+  ]
+}

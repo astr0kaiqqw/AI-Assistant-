@@ -1,0 +1,287 @@
+[
+  {
+    "experiment": "baseline",
+    "device": "cpu",
+    "checkpoint_sha256": "b22bc40039a293ad2fcc70cf84a15c55b51da97277feb9f8eef189ff489687ae",
+    "checkpoint_step": 3000,
+    "quality": {
+      "negative_log_likelihood_nats": 178382.28033447266,
+      "validation_loss": 1.5992816892250483,
+      "perplexity": 4.949475885339072,
+      "bits_per_byte": 2.3072757620295015,
+      "evaluated_tokens": 111539,
+      "evaluated_bytes": 111539
+    },
+    "scoring": {
+      "protocol": "contiguous_target_blocks_v1",
+      "context_length": 256,
+      "batch_size": 4
+    },
+    "inference": {
+      "model_load_seconds": 0.08793079199676868,
+      "medians": {
+        "time_to_first_token_seconds": 0.002646125001774635,
+        "generation_seconds": 0.1931830000030459,
+        "tokens_per_second": 331.29209091374975,
+        "characters_per_second": 331.29209091374975,
+        "process_rss_bytes": 347291648
+      },
+      "warmups_per_prompt": 2,
+      "repetitions_per_prompt": 5,
+      "generation": {
+        "count": 64,
+        "temperature": 0.8,
+        "top_k": 20,
+        "seed": 1337,
+        "prompts": [
+          "First Citizen:",
+          "ROMEO:",
+          "To be, or not to be"
+        ]
+      }
+    },
+    "sampled_peak_bytes": {
+      "process_rss_bytes": 341213184,
+      "mps_allocated_bytes": null,
+      "mps_driver_allocated_bytes": null
+    }
+  },
+  {
+    "experiment": "baseline",
+    "device": "mps",
+    "checkpoint_sha256": "b22bc40039a293ad2fcc70cf84a15c55b51da97277feb9f8eef189ff489687ae",
+    "checkpoint_step": 3000,
+    "quality": {
+      "negative_log_likelihood_nats": 178382.27774047852,
+      "validation_loss": 1.5992816659686613,
+      "perplexity": 4.949475770232146,
+      "bits_per_byte": 2.3072757284776273,
+      "evaluated_tokens": 111539,
+      "evaluated_bytes": 111539
+    },
+    "scoring": {
+      "protocol": "contiguous_target_blocks_v1",
+      "context_length": 256,
+      "batch_size": 4
+    },
+    "inference": {
+      "model_load_seconds": 0.11551170900202123,
+      "medians": {
+        "time_to_first_token_seconds": 0.002195125001890119,
+        "generation_seconds": 0.1461869159975322,
+        "tokens_per_second": 437.79567797353627,
+        "characters_per_second": 437.79567797353627,
+        "process_rss_bytes": 482672640,
+        "mps_allocated_bytes": 30102784
+      },
+      "warmups_per_prompt": 2,
+      "repetitions_per_prompt": 5,
+      "generation": {
+        "count": 64,
+        "temperature": 0.8,
+        "top_k": 20,
+        "seed": 1337,
+        "prompts": [
+          "First Citizen:",
+          "ROMEO:",
+          "To be, or not to be"
+        ]
+      }
+    },
+    "sampled_peak_bytes": {
+      "process_rss_bytes": 480968704,
+      "mps_allocated_bytes": 31023104,
+      "mps_driver_allocated_bytes": 42713088
+    }
+  },
+  {
+    "experiment": "smoke-cpu",
+    "device": "cpu",
+    "checkpoint_sha256": "8e6db981a4a9b6a3da7a927d8e261359d1f832f5fc51619091d76a29f8134803",
+    "checkpoint_step": 5,
+    "quality": {
+      "negative_log_likelihood_nats": 383797.6129760742,
+      "validation_loss": 3.440927504963055,
+      "perplexity": 31.21589764547288,
+      "bits_per_byte": 4.964209047468634,
+      "evaluated_tokens": 111539,
+      "evaluated_bytes": 111539
+    },
+    "scoring": {
+      "protocol": "contiguous_target_blocks_v1",
+      "context_length": 256,
+      "batch_size": 4
+    },
+    "inference": {
+      "model_load_seconds": 0.08585866700013867,
+      "medians": {
+        "time_to_first_token_seconds": 0.0026688750003813766,
+        "generation_seconds": 0.20055924999905983,
+        "tokens_per_second": 319.1076951090514,
+        "characters_per_second": 319.1076951090514,
+        "process_rss_bytes": 354435072
+      },
+      "warmups_per_prompt": 2,
+      "repetitions_per_prompt": 5,
+      "generation": {
+        "count": 64,
+        "temperature": 0.8,
+        "top_k": 20,
+        "seed": 1337,
+        "prompts": [
+          "First Citizen:",
+          "ROMEO:",
+          "To be, or not to be"
+        ]
+      }
+    },
+    "sampled_peak_bytes": {
+      "process_rss_bytes": 343310336,
+      "mps_allocated_bytes": null,
+      "mps_driver_allocated_bytes": null
+    }
+  },
+  {
+    "experiment": "smoke-cpu",
+    "device": "mps",
+    "checkpoint_sha256": "8e6db981a4a9b6a3da7a927d8e261359d1f832f5fc51619091d76a29f8134803",
+    "checkpoint_step": 5,
+    "quality": {
+      "negative_log_likelihood_nats": 383797.60485839844,
+      "validation_loss": 3.4409274321842442,
+      "perplexity": 31.215895373617045,
+      "bits_per_byte": 4.9642089424710045,
+      "evaluated_tokens": 111539,
+      "evaluated_bytes": 111539
+    },
+    "scoring": {
+      "protocol": "contiguous_target_blocks_v1",
+      "context_length": 256,
+      "batch_size": 4
+    },
+    "inference": {
+      "model_load_seconds": 0.12064083299628692,
+      "medians": {
+        "time_to_first_token_seconds": 0.0021177910020924173,
+        "generation_seconds": 0.14548720799939474,
+        "tokens_per_second": 439.90121798382614,
+        "characters_per_second": 439.90121798382614,
+        "process_rss_bytes": 483917824,
+        "mps_allocated_bytes": 30102784
+      },
+      "warmups_per_prompt": 2,
+      "repetitions_per_prompt": 5,
+      "generation": {
+        "count": 64,
+        "temperature": 0.8,
+        "top_k": 20,
+        "seed": 1337,
+        "prompts": [
+          "First Citizen:",
+          "ROMEO:",
+          "To be, or not to be"
+        ]
+      }
+    },
+    "sampled_peak_bytes": {
+      "process_rss_bytes": 481099776,
+      "mps_allocated_bytes": 30952448,
+      "mps_driver_allocated_bytes": 42729472
+    }
+  },
+  {
+    "experiment": "smoke-mps",
+    "device": "cpu",
+    "checkpoint_sha256": "79258b665b078981d99f97115f3699c668d610e43e8d1ab8d822c9a9da163a60",
+    "checkpoint_step": 5,
+    "quality": {
+      "negative_log_likelihood_nats": 383809.77923583984,
+      "validation_loss": 3.441036581248172,
+      "perplexity": 31.21930274532907,
+      "bits_per_byte": 4.96436641128425,
+      "evaluated_tokens": 111539,
+      "evaluated_bytes": 111539
+    },
+    "scoring": {
+      "protocol": "contiguous_target_blocks_v1",
+      "context_length": 256,
+      "batch_size": 4
+    },
+    "inference": {
+      "model_load_seconds": 0.08642241699999431,
+      "medians": {
+        "time_to_first_token_seconds": 0.002179499999328982,
+        "generation_seconds": 0.17955312499543652,
+        "tokens_per_second": 356.4404685333469,
+        "characters_per_second": 356.4404685333469,
+        "process_rss_bytes": 350322688
+      },
+      "warmups_per_prompt": 2,
+      "repetitions_per_prompt": 5,
+      "generation": {
+        "count": 64,
+        "temperature": 0.8,
+        "top_k": 20,
+        "seed": 1337,
+        "prompts": [
+          "First Citizen:",
+          "ROMEO:",
+          "To be, or not to be"
+        ]
+      }
+    },
+    "sampled_peak_bytes": {
+      "process_rss_bytes": 353845248,
+      "mps_allocated_bytes": null,
+      "mps_driver_allocated_bytes": null
+    }
+  },
+  {
+    "experiment": "smoke-mps",
+    "device": "mps",
+    "checkpoint_sha256": "79258b665b078981d99f97115f3699c668d610e43e8d1ab8d822c9a9da163a60",
+    "checkpoint_step": 5,
+    "quality": {
+      "negative_log_likelihood_nats": 383809.77435302734,
+      "validation_loss": 3.441036537471444,
+      "perplexity": 31.219301378650176,
+      "bits_per_byte": 4.964366348127782,
+      "evaluated_tokens": 111539,
+      "evaluated_bytes": 111539
+    },
+    "scoring": {
+      "protocol": "contiguous_target_blocks_v1",
+      "context_length": 256,
+      "batch_size": 4
+    },
+    "inference": {
+      "model_load_seconds": 0.11369045799801825,
+      "medians": {
+        "time_to_first_token_seconds": 0.0021748750004917383,
+        "generation_seconds": 0.1464440419949824,
+        "tokens_per_second": 437.0269976718672,
+        "characters_per_second": 437.0269976718672,
+        "process_rss_bytes": 481869824,
+        "mps_allocated_bytes": 30102784
+      },
+      "warmups_per_prompt": 2,
+      "repetitions_per_prompt": 5,
+      "generation": {
+        "count": 64,
+        "temperature": 0.8,
+        "top_k": 20,
+        "seed": 1337,
+        "prompts": [
+          "First Citizen:",
+          "ROMEO:",
+          "To be, or not to be"
+        ]
+      }
+    },
+    "sampled_peak_bytes": {
+      "process_rss_bytes": 481230848,
+      "mps_allocated_bytes": 30999552,
+      "mps_driver_allocated_bytes": 42713088
+    }
+  }
+]
