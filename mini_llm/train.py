@@ -400,10 +400,8 @@ def validate_options(args):
         raise ValueError("Training device must be auto, cpu or mps")
     if min(args.steps, args.batch_size, args.eval_every, args.eval_batches, args.cpu_threads) < 1:
         raise ValueError("Steps, batch size, evaluation settings and CPU threads must be positive")
-    if not 0 <= args.warmup < args.steps:
-        raise ValueError("--warmup must be between zero and steps - 1")
-    if args.checkpoint_every < 0:
-        raise ValueError("Checkpoint interval must be nonnegative")
+    if args.warmup < 0 or args.checkpoint_every < 0:
+        raise ValueError("Warmup and checkpoint intervals must be nonnegative")
     if not math.isfinite(args.weight_decay) or args.weight_decay < 0:
         raise ValueError("Weight decay must be finite and nonnegative")
     if not math.isfinite(args.lr) or not 0 <= args.min_lr <= args.lr or args.lr <= 0:
