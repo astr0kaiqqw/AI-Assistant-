@@ -47,14 +47,14 @@ def validation_loss(model, data, args, device) -> float:
 TRAINING_DEFAULTS = {
     "device": "auto", "cpu_threads": 1, "seed": 1337, "context": 256, "layers": 6,
     "heads": 5, "width": 320, "dropout": 0.1, "batch_size": 8, "steps": 3000,
-    "weight_decay": 0.1,
+    "weight_decay": 0.1, "checkpoint_every": 0,
     "warmup": 100, "lr": 3e-4, "min_lr": 3e-5, "eval_every": 500, "eval_batches": 16,
 }
 METRICS_HEADER = ("step", "train_loss", "validation_loss", "learning_rate", "step_seconds")
 
 
 def training_settings(settings):
-    return {"weight_decay": 0.1, **settings}
+    return {"weight_decay": 0.1, "checkpoint_every": 0, **settings}
 
 
 def step_rate(step, args):
@@ -284,7 +284,7 @@ def run_training(args, run_dir, checkpoint, device, monitor):
     if checkpoint is not None:
         state = checkpoint["resume_state"]
         saved_step = checkpoint["step"]
-        if not 0 < saved_step <= args.steps or (saved_step != args.steps and saved_step % args.eval_every):
+        if not 0 < saved_step <= args.steps or (saved_step != args.steps and saved_step % (args.checkpoint_every or args.eval_every)):
             raise ValueError("Invalid checkpoint step for this training schedule")
         for key in ("model", "dataset", "device", "torch", "platform"):
             if state["run"].get(key) != metadata[key]:
@@ -373,7 +373,7 @@ def run_training(args, run_dir, checkpoint, device, monitor):
                 print(f"Step {step}: train={train_loss:.4f} val={val:.4f} lr={rate:.3g}", flush=True)
             writer.writerow((step, train_loss, "" if val is None else val, rate, elapsed))
             file.flush()
-            if val is not None:
+            if step % (args.checkpoint_every or args.eval_every) == 0 or step == args.steps:
                 if monitor:
                     monitor.phase = "checkpoint_save"
                 os.fsync(file.fileno())
@@ -381,6 +381,8 @@ def run_training(args, run_dir, checkpoint, device, monitor):
                     run_dir, model, optimizer, tokenizer.vocabulary, step,
                     resume_state=resume_state(metadata, sampler, device, events),
                 )
+                if args.checkpoint_every:
+                    (run_dir / f"checkpoint-{step:06d}.pt").hardlink_to(run_dir / "checkpoint.pt")
                 if monitor:
                     monitor.sample()
 
@@ -400,6 +402,8 @@ def validate_options(args):
         raise ValueError("Steps, batch size, evaluation settings and CPU threads must be positive")
     if not 0 <= args.warmup < args.steps:
         raise ValueError("--warmup must be between zero and steps - 1")
+    if args.checkpoint_every < 0:
+        raise ValueError("Checkpoint interval must be nonnegative")
     if not math.isfinite(args.weight_decay) or args.weight_decay < 0:
         raise ValueError("Weight decay must be finite and nonnegative")
     if not math.isfinite(args.lr) or not 0 <= args.min_lr <= args.lr or args.lr <= 0:
