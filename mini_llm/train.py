@@ -47,9 +47,14 @@ def validation_loss(model, data, args, device) -> float:
 TRAINING_DEFAULTS = {
     "device": "auto", "cpu_threads": 1, "seed": 1337, "context": 256, "layers": 6,
     "heads": 5, "width": 320, "dropout": 0.1, "batch_size": 8, "steps": 3000,
+    "weight_decay": 0.1,
     "warmup": 100, "lr": 3e-4, "min_lr": 3e-5, "eval_every": 500, "eval_batches": 16,
 }
 METRICS_HEADER = ("step", "train_loss", "validation_loss", "learning_rate", "step_seconds")
+
+
+def training_settings(settings):
+    return {"weight_decay": 0.1, **settings}
 
 
 def step_rate(step, args):
@@ -108,7 +113,10 @@ def resume_options(checkpoint, overrides):
         raise ValueError("Unsupported training resume format or LR schedule")
     run = state["run"]
     settings = run.get("training")
-    if not isinstance(settings, dict) or not TRAINING_DEFAULTS.keys() <= settings.keys():
+    if not isinstance(settings, dict):
+        raise ValueError("Checkpoint is missing training configuration")
+    settings = training_settings(settings)
+    if not TRAINING_DEFAULTS.keys() <= settings.keys():
         raise ValueError("Checkpoint is missing training configuration")
     for key in TRAINING_DEFAULTS:
         default = TRAINING_DEFAULTS[key]
@@ -251,7 +259,7 @@ def run_training(args, run_dir, checkpoint, device, monitor):
     if monitor:
         monitor.phase = "model_initialization"
     model = GPT(config).to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.1, foreach=False)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay, foreach=False)
     if monitor:
         monitor.sample()
     params = sum(parameter.numel() for parameter in model.parameters())
@@ -287,6 +295,8 @@ def run_training(args, run_dir, checkpoint, device, monitor):
         tokenizer_file = json.loads((run_dir / "tokenizer.json").read_text(encoding="utf-8"))
         if not isinstance(config_file, dict):
             raise ValueError("Invalid run config.json")
+        if isinstance(config_file.get("training"), dict):
+            config_file["training"] = training_settings(config_file["training"])
         for key in ("model", "training", "dataset", "device", "torch", "platform"):
             if config_file.get(key) != metadata[key]:
                 raise ValueError(f"Run config.json {key} does not match the checkpoint")
@@ -390,6 +400,8 @@ def validate_options(args):
         raise ValueError("Steps, batch size, evaluation settings and CPU threads must be positive")
     if not 0 <= args.warmup < args.steps:
         raise ValueError("--warmup must be between zero and steps - 1")
+    if not math.isfinite(args.weight_decay) or args.weight_decay < 0:
+        raise ValueError("Weight decay must be finite and nonnegative")
     if not math.isfinite(args.lr) or not 0 <= args.min_lr <= args.lr or args.lr <= 0:
         raise ValueError("Learning rates must be finite with 0 <= min-lr <= lr and lr > 0")
 
