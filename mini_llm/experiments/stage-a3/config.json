@@ -1,0 +1,61 @@
+{
+  "model": {
+    "vocab_size": 65,
+    "context_length": 256,
+    "layers": 6,
+    "heads": 5,
+    "width": 320,
+    "dropout": 0.1
+  },
+  "training": {
+    "device": "mps",
+    "cpu_threads": 1,
+    "seed": 42,
+    "context": 256,
+    "layers": 6,
+    "heads": 5,
+    "width": 320,
+    "dropout": 0.1,
+    "batch_size": 16,
+    "steps": 3000,
+    "weight_decay": 0.01,
+    "checkpoint_every": 500,
+    "warmup": 100,
+    "lr": 0.0003,
+    "min_lr": 3e-05,
+    "eval_every": 100,
+    "eval_batches": 16
+  },
+  "dataset": {
+    "source": "https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt",
+    "sha256": "86c4e6aa9db7c042ec79f339dcb96d42b0075e16b8fc2e86bf0ca57e2dc565ed",
+    "train_characters": 1003854,
+    "validation_characters": 111540,
+    "cache": "mini_llm/data/tinyshakespeare.txt",
+    "validation_boundary": 1003854,
+    "validation_scored_tokens": 111539
+  },
+  "device": "mps",
+  "torch": "2.15.0",
+  "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "attention": "causal_sdpa",
+  "parameters": 7501120,
+  "pilot_steps": 50,
+  "memory_interval_ms": 20,
+  "benchmark": {
+    "warmups": 2,
+    "repetitions": 5,
+    "cpu_threads": 1,
+    "seed": 1337,
+    "new_tokens": 64,
+    "temperature": 0.8,
+    "top_k": 20,
+    "batch_size": 4
+  },
+  "environment": {
+    "python": "3.13.9",
+    "hardware": "Apple M4",
+    "unified_memory_gib": 16,
+    "architecture": "arm64"
+  }
+}
