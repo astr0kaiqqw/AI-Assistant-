@@ -1,3 +1,5 @@
 -r requirements.txt
+-r mini_llm/requirements.txt
 httpx
 httpx2
+pytest>=8.3.3,<10

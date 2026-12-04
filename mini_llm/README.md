@@ -7,8 +7,9 @@ Stage A uses psutil for process memory and Matplotlib for comparison charts.
 ## Setup
 
 From the repository root, use Python 3.11 or newer with a PyTorch wheel for
-your platform. The existing repository environment can work if it has
-PyTorch. A dedicated environment is also supported.
+your platform. Use the root [development setup](../README.md#run-tests) to
+install both projects and run the full test suite. For Mini LLM work in a
+dedicated environment, install its runtime dependencies as follows.
 
 ```sh
 python3 -m venv mini_llm/.venv

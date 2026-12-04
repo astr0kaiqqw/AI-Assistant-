@@ -195,10 +195,22 @@ failures or unusable responses.
 
 ## Run tests
 
+From the repository root, create a local environment if needed. Use a native
+arm64 Python on Apple Silicon. The full suite was verified with Python 3.13.9.
+Use a Python interpreter with wheels available for your platform.
+
 ```sh
-python -m pip install -r requirements-dev.txt
-python -m unittest discover -s tests -v
+test -d .venv || python3.13 -m venv .venv
+.venv/bin/python -c 'import sys, platform; print(sys.executable, sys.version, platform.machine())'
+.venv/bin/python -m pip --version
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m pip check
+.venv/bin/python -m pytest --collect-only -q
+.venv/bin/python -m pytest -v --durations=0
 ```
 
-The tests use a mocked provider and a temporary SQLite database. They require
-no live credentials.
+Both the executable and the pip package location should be inside the root
+`.venv`. The development requirements install the backend, the Mini LLM, and
+their test dependencies. Backend tests use a mocked provider and temporary
+SQLite database. Mini LLM tests use temporary data and checkpoints, and its
+MPS-specific tests require an available PyTorch MPS device.
